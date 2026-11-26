@@ -1,25 +1,99 @@
-# Capstone Analysis - Tanner West
-## Proposal Overview
-### Organizational Need
-  A university career services office wants to advise graduating data science students on where their starting salaries will stretch furthest. The office needs to know whether data scientist wages rise in proportion to local rents or whether high-cost metros systematically leave graduates with a heavier rent burden. A regression of wages on rents across U.S. metros would test this and identify metros where pay exceeds what local rent levels predict.
-## Design of Data Analytics Solution
-### Hypothesis
-  I predict that smaller metros with less desirable environmental aspects will have a systematically smaller rent burden than large metros, or metros located near environmental features that greatly improve quality of life, such as the coast, a lake, or a mountain range.
-### Analytical Method
-  A Log-Log Ordinary Least Squares Regression across metros will be used to test how housing burden changes across U.S. metros as wages increase.
-## Description of Dataset
-### Source of Data
-  Data Source 1: Occupational Employment and Wage Statistics (OES), May 2025 - Metropolitan and nonmetropolitan areas  
-  Data Source 2: Department of Housing and Urban Development (HUD), September 2025 - Fair Market Rents
-### Appropriateness of Dataset
-  Data Source 1, OES Metros, is appropriate for supporting the organizational need because it contains wage estimates based on survey data for specific occupations across US metropolitan areas. These wage estimates allow for occupation-specific analyses and provide convenient area divisions for comparison.
+# Data Scientist Wages vs. Housing Costs Across U.S. Metros
 
-  Data Source 2, HUD Fair Market Rents, is appropriate for supporting the organizational need because it contains estimates for rent + utilities for different size properties across US areas. Renting is the primary type of housing for new graduates, and it is likely to be the largest portion of one’s expenses. This makes it a good metric to look at when deciding where to move after graduation. 
-### Data Collection Methods
-  Both data sources are downloaded programmatically using a Python script that points to the download URL. The URLs in the script are provided below.  
-OESM (.zip folder)  
-  https://www.bls.gov/oes/special-requests/oesm25ma.zip  
-FMR (.csv)  
-  https://hudgis-hud.opendata.arcgis.com/api/download/v1/items/12d2516901f947b5bb4da4e780e35f07/csv?layers=0
-### Completeness of Data
-  The data sources I intend to use have few missing values; all are marked with a ‘*’ or ‘**’ depending on the value that is missing. Removing these rows will have little impact on the analysis. Data quality is high, with correct data types that are easy to work with and no outstanding value mistakes.
+**WGU Data Analytics Capstone** · Tanner West · *Status: in progress (data prep and EDA complete; regression underway)*
+
+Do data scientist wages rise in proportion to local rents, or do high-cost metros leave new graduates with a heavier rent burden? This project merges federal wage and rent data for 279 U.S. metro areas and uses a log-log regression to find out, and to flag metros where pay is high relative to what local rents would predict.
+
+<!-- TODO: add a figure here once exported, e.g. the log-log scatter from notebooks/03_eda.ipynb
+![Log median wage vs. log median rent](reports/figures/log_wage_vs_log_rent.png)
+-->
+
+## The Question
+
+**Organizational need (fictional stakeholder):** A university career services office wants to advise graduating data science students on where their starting salaries will stretch furthest.
+
+**Research question:** Across U.S. metros, how does the median wage for data scientists scale with local rents?
+
+**Primary test:** Log-log OLS regression of `ln(median wage)` on `ln(2-bedroom rent)`, testing H₀: slope = 1.
+- Slope = 1 → wages rise proportionally with rents (rent burden is flat across metros).
+- Slope < 1 → wages rise more slowly than rents, so higher-rent metros carry a heavier burden.
+- Residuals identify metros that pay more (or less) than their rent level predicts.
+
+The original project proposal, including its initial hypothesis, is in [`docs/`](docs/).
+
+## Data
+
+| Source | Description | Used for |
+|---|---|---|
+| [BLS Occupational Employment and Wage Statistics (OEWS)](https://www.bls.gov/oes/), May 2025, metropolitan areas | Survey-based wage estimates by occupation and metro | Data Scientists (SOC 15-2051): median and 25th-percentile annual wage, employment counts, standard errors |
+| [HUD Fair Market Rents (FMR)](https://www.huduser.gov/portal/datasets/fmr.html), FY2026 | Rent-plus-utilities standards by area and bedroom count | 2-bedroom rent by metro |
+
+Both files are downloaded by a script (`src/download_data.py`), which records the URL, date, and SHA-256 hash of each file in `data/raw/download_log.json`.
+
+## Repository Layout
+
+```
+├── data/
+│   ├── raw/            # Downloaded files (not tracked in Git; recreate with the download script)
+│   ├── interim/        # Intermediate parquet files
+│   └── processed/      # Analysis-ready dataset
+├── docs/               # Proposal, data sources, data dictionary
+├── notebooks/
+│   ├── 01_data_loading.ipynb         # Load both sources, assess quality and completeness
+│   ├── 02_cleaning_and_merge.ipynb   # Parse area codes, aggregate rents, merge
+│   ├── 03_eda.ipynb                  # Descriptive analysis, rent-burden metrics, outliers
+│   └── 04_regression_models.ipynb    # Log-log OLS and diagnostics (in progress)
+├── reports/            # Methodology and executive summary (in progress)
+└── src/
+    └── download_data.py
+```
+
+## How to Run
+
+```bash
+git clone https://github.com/tannerwest-analyst/Capstone_Analysis.git
+cd Capstone_Analysis
+pip install -r requirements.txt     # TODO: add this file with pinned versions
+python src/download_data.py         # downloads raw data and writes the download log
+# then run notebooks 01 → 04 in order
+```
+
+## Method and Key Decisions
+
+- **Geography matching.** OEWS uses metro area codes; HUD's `FMR_CODE` embeds the metro code plus a subdivision code. I parse the metro code out of `FMR_CODE` and join on it.
+- **Subdivisions.** Some metros have multiple FMR subdivisions (57% have just one). I aggregate to one rent per metro (mean, median, min, and max are all kept). `rent_median` is the median across subdivisions, not a market-rent median. FMR is a rent *standard* set by HUD.
+- **Suppressed values.** OEWS marks suppressed estimates with `*`/`**`. Metros with suppressed wage or employment values are dropped, leaving 279 metros in the merged dataset.
+- **Bedroom count.** The main analysis uses 2-bedroom FMR. All options are available for analysis, but 2-bedroom is used as a middle baseline.
+- **Burden metrics.** Annual rent ÷ annual wage, calculated at both the median wage and the 25th-percentile wage (used as an entry-level proxy).
+
+## Preliminary Findings (EDA)
+
+*Descriptive only; regression results will replace this section.*
+
+- Across the 279 metros, rent for a 2-bedroom averages about **17%** of the median data scientist wage (about **22%** at the 25th-percentile wage), below the common 30% affordability threshold.
+- Burden varies widely: from about **9%** (San Juan, PR; Idaho Falls, ID) to about **36–39%** (Waterbury-Shelton, CT; Santa Cruz-Watsonville, CA).
+- Wages and rents show a roughly linear relationship on the log-log scale, which supports the planned regression.
+- Wage estimates are less precise in small metros (relative standard error is higher where few data scientists are employed), which will be handled in the modeling.
+
+## Limitations
+
+- OEWS wages are survey estimates with sampling error, which is largest in small metros.
+- Some metros have very few data scientists (for example, Santa Cruz-Watsonville has an estimated 80), so a handful of observations may have outsized influence. Outliers such as Idaho Falls, ID and San Juan, PR will be examined in the diagnostics.
+- Rent is a federal standard, not observed market rent, and says nothing about other costs of living.
+- The analysis measures association across metros, not causation.
+
+## Roadmap
+
+- [x] Data download script with hash logging
+- [x] Load and quality assessment
+- [x] Cleaning, merge, and rent aggregation
+- [x] Exploratory analysis and burden metrics
+- [ ] Log-log OLS regression, slope test, and residual analysis
+- [ ] Diagnostics and robustness checks (outliers, weighting by sampling error)
+- [ ] Methodology write-up and executive summary
+- [ ] Stretch goal: public interactive tool for the career services audience
+
+## Data Sources and Citations
+
+- U.S. Bureau of Labor Statistics. *Occupational Employment and Wage Statistics, May 2025: Metropolitan and Nonmetropolitan Area Estimates.* https://www.bls.gov/oes/
+- U.S. Department of Housing and Urban Development. *Fair Market Rents, FY2026.* https://www.huduser.gov/portal/datasets/fmr.html
