@@ -1,4 +1,4 @@
-# Capstone_Analysis
+# Capstone Analysis - Tanner West
 ## Proposal Overview
 ### Organizational Need
   A university career services office wants to advise graduating data science students on where their starting salaries will stretch furthest. The office needs to know whether data scientist wages rise in proportion to local rents or whether high-cost metros systematically leave graduates with a heavier rent burden. A regression of wages on rents across U.S. metros would test this and identify metros where pay exceeds what local rent levels predict.
