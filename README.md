@@ -4,9 +4,7 @@
 
 Do data scientist wages rise in proportion to local rents, or do high-cost metros leave new graduates with a heavier rent burden? This project merges federal wage and rent data for 279 U.S. metro areas and uses a log-log regression to find out, and to flag metros where pay is high relative to what local rents would predict.
 
-<!-- TODO: add a figure here once exported, e.g. the log-log scatter from notebooks/03_eda.ipynb
-![Log median wage vs. log median rent](reports/figures/log_wage_vs_log_rent.png)
--->
+![!\[\](image.png)](<reports/figures/prelim log-log.png>)
 
 ## The Question
 
